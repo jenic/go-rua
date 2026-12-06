@@ -256,7 +256,7 @@ func TestGuidedArtifactFindingsRequireExplicitAcceptance(t *testing.T) {
 			guidedLintFn = func(_ string, artifact bool) review.Report {
 				var r review.Report
 				if artifact {
-					r.Add("tool-diagnostics", review.Review, "namcap", "fixture finding requiring approval")
+					r.Add("namcap", "tool-diagnostics", review.Review, "", "fixture finding requiring approval")
 				}
 				return r
 			}

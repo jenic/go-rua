@@ -32,7 +32,7 @@ func VerifySources(dir string, seccomp bool) (review.Report, error) {
 	}
 	m, err := pkgbuild.ParseReview(data)
 	if err != nil {
-		report.Add("source-verification", review.Info, "makepkg", "source verification command completed; dynamic source mappings are not statically assessed")
+		report.Add("source-verify", "source-verification", review.Info, "makepkg", "source verification command completed; dynamic source mappings are not statically assessed")
 		return report, nil
 	}
 	keys := make([]string, 0, len(m.Sources))
@@ -42,7 +42,7 @@ func VerifySources(dir string, seccomp bool) (review.Report, error) {
 	sort.Strings(keys)
 	for _, key := range keys {
 		if key != "source" && key != "source_"+HostArchitecture() {
-			report.Add("other-architecture", review.Info, key, "not selected for this host; integrity metadata was inspected statically")
+			report.Add("source-verify", "other-architecture", review.Info, key, "not selected for this host; integrity metadata was inspected statically")
 			continue
 		}
 		for i, source := range m.Sources[key] {
@@ -62,13 +62,13 @@ func VerifySources(dir string, seccomp bool) (review.Report, error) {
 			if len(methods) == 0 {
 				message = "no checksum declared; consult makepkg output for signature/VCS verification"
 			}
-			report.Add("source-verification", review.Info, fmt.Sprintf("%s[%d]", key, i), source+": "+message)
+			report.Add("source-verify", "source-verification", review.Info, fmt.Sprintf("%s[%d]", key, i), source+": "+message)
 			if err := recordGitRevision(dir, source, cfg, &report); err != nil {
 				return report, err
 			}
 		}
 	}
-	report.Add("source-verification", review.Info, "makepkg", "source verification succeeded for the build architecture")
+	report.Add("source-verify", "source-verification", review.Info, "makepkg", "source verification succeeded for the build architecture")
 	return report, nil
 }
 
@@ -116,6 +116,6 @@ func recordGitRevision(dir, source string, cfg sandbox.Config, report *review.Re
 	if _, err := hex.DecodeString(commit); err != nil || (len(commit) != 40 && len(commit) != 64) {
 		return fmt.Errorf("invalid fetched Git object identity")
 	}
-	report.Add("git-revision", review.Info, alias, ref+" resolved to "+commit)
+	report.Add("git", "git-revision", review.Info, alias, ref+" resolved to "+commit)
 	return nil
 }

@@ -18,7 +18,7 @@ import (
 )
 
 func sourceRedirect(name, from, to string) review.Finding {
-	return review.Finding{Rule: "source-redirect", Action: review.Review, Location: name, Evidence: "download redirected from " + from + " to " + to}
+	return review.Finding{Source: "source-fetch", Rule: "source-redirect", Action: review.Review, Location: name, Evidence: "download redirected from " + from + " to " + to}
 }
 
 func TestRememberedSourceReport(t *testing.T) {
@@ -131,7 +131,7 @@ func TestGuidedRedirectApprovalSurvivesUpgrades(t *testing.T) {
 		if err := GuidedUpgrade([]string{"app"}, p, opt); err != nil {
 			t.Fatal(err, output.String())
 		}
-		if strings.Contains(output.String(), "Type 'accept sources'") || !strings.Contains(output.String(), "INFO  "+redirect.Location+": "+redirect.Evidence+" (previously accepted)") {
+		if strings.Contains(output.String(), "Type 'accept sources'") || !strings.Contains(output.String(), "INFO    [source-fetch]   "+redirect.Location+": "+redirect.Evidence+" (previously accepted)") {
 			t.Fatalf("remembered redirect prompted or was hidden:\n%s", output.String())
 		}
 		if got := strings.Join(*events, ","); got != "candidate,merge,fetch,verify,build,install" {

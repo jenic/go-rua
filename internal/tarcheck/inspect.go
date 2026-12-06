@@ -185,7 +185,7 @@ func ReadManifest(input io.Reader) (Manifest, review.Report, error) {
 			}
 			resolved := path.Clean(path.Join(path.Dir(name), f.Link))
 			if strings.HasPrefix(f.Link, "/") {
-				report.Add("absolute-symlink", review.Review, name, "absolute symlink target: "+f.Link)
+				report.Add("tarcheck", "absolute-symlink", review.Review, name, "absolute symlink target: "+f.Link)
 			} else if !safePath(resolved) {
 				return m, report, fmt.Errorf("symlink escapes package root: %q", name)
 			}
@@ -199,7 +199,7 @@ func ReadManifest(input io.Reader) (Manifest, review.Report, error) {
 		}
 		for key := range h.PAXRecords {
 			if strings.Contains(key, "xattr") || strings.Contains(key, "acl") {
-				report.Add("extended-permissions", review.Review, name, "extended permission metadata: "+key)
+				report.Add("tarcheck", "extended-permissions", review.Review, name, "extended permission metadata: "+key)
 			}
 		}
 		seen[name] = f
@@ -247,7 +247,7 @@ func ReadManifest(input io.Reader) (Manifest, review.Report, error) {
 				return m, report, fmt.Errorf("hardlink target is not a regular archive member: %q", f.Path)
 			}
 			if f.Mode != target.Mode || f.UID != target.UID || f.GID != target.GID {
-				report.Add("hardlink-permissions", review.Review, f.Path, "hardlink metadata differs from target "+f.Link)
+				report.Add("tarcheck", "hardlink-permissions", review.Review, f.Path, "hardlink metadata differs from target "+f.Link)
 			}
 		}
 	}
@@ -319,19 +319,19 @@ func Compare(m Manifest, old *Manifest, installedFiles map[string]bool, owners m
 	for _, f := range m.Files {
 		if packageMetadata(f.Path) {
 			if err := validateMetadataType(f.Path, f.Type); err != nil {
-				r.Add("metadata-type", review.Block, f.Path, err.Error())
+				r.Add("tarcheck", "metadata-type", review.Block, f.Path, err.Error())
 			}
 			continue
 		}
 		if f.Type == tar.TypeDir {
 			if f.Mode&0002 != 0 {
-				r.Add("world-writable", review.Review, f.Path, "world-writable directory")
+				r.Add("tarcheck", "world-writable", review.Review, f.Path, "world-writable directory")
 			}
 			if f.Mode&06000 != 0 {
-				r.Add("privileged-directory", review.Review, f.Path, fmt.Sprintf("directory SUID/SGID mode %04o", f.Mode))
+				r.Add("tarcheck", "privileged-directory", review.Review, f.Path, fmt.Sprintf("directory SUID/SGID mode %04o", f.Mode))
 			}
 			if previous, ok := previous[f.Path]; ok && previous.Type != tar.TypeDir {
-				r.Add("file-metadata", review.Review, f.Path, "file changed to directory")
+				r.Add("tarcheck", "file-metadata", review.Review, f.Path, "file changed to directory")
 			}
 			continue
 		}
@@ -342,20 +342,20 @@ func Compare(m Manifest, old *Manifest, installedFiles map[string]bool, owners m
 			added = !known
 		}
 		if added {
-			r.Add("added", review.Info, f.Path, "added to package")
+			r.Add("tarcheck", "added", review.Info, f.Path, "added to package")
 		}
 		if _, err := stat("/" + f.Path); os.IsNotExist(err) {
-			r.Add("absent", review.Info, f.Path, "absent from disk")
+			r.Add("tarcheck", "absent", review.Info, f.Path, "absent from disk")
 		} else if err != nil {
-			r.Add("stat-failed", review.Block, f.Path, "cannot inspect disk path: "+err.Error())
+			r.Add("tarcheck", "stat-failed", review.Block, f.Path, "cannot inspect disk path: "+err.Error())
 		} else {
 			owned := owners[f.Path]
 			if len(owned) == 0 {
-				r.Add("unowned", review.Review, f.Path, "existing path is unowned")
+				r.Add("tarcheck", "unowned", review.Review, f.Path, "existing path is unowned")
 			}
 			for _, owner := range owned {
 				if owner != m.Name {
-					r.Add("ownership", review.Block, f.Path, "existing path belongs to "+owner)
+					r.Add("tarcheck", "ownership", review.Block, f.Path, "existing path belongs to "+owner)
 				}
 			}
 		}
@@ -364,34 +364,34 @@ func Compare(m Manifest, old *Manifest, installedFiles map[string]bool, owners m
 			if known && before.Mode&06000 == f.Mode&06000 {
 				action = review.Info
 			}
-			r.Add("privileged", action, f.Path, fmt.Sprintf("SUID/SGID mode %04o", f.Mode))
+			r.Add("tarcheck", "privileged", action, f.Path, fmt.Sprintf("SUID/SGID mode %04o", f.Mode))
 		}
 		if f.Mode&0002 != 0 {
-			r.Add("world-writable", review.Review, f.Path, "world-writable entry")
+			r.Add("tarcheck", "world-writable", review.Review, f.Path, "world-writable entry")
 		}
 		if f.UID != 0 || f.GID != 0 {
-			r.Add("ownership-metadata", review.Review, f.Path, fmt.Sprintf("archive owner %d:%d", f.UID, f.GID))
+			r.Add("tarcheck", "ownership-metadata", review.Review, f.Path, fmt.Sprintf("archive owner %d:%d", f.UID, f.GID))
 		}
 		if known && (before.Type != f.Type || before.Link != f.Link || before.Mode != f.Mode) {
-			r.Add("file-metadata", review.Review, f.Path, fmt.Sprintf("type/mode/link changed: %c %04o %q -> %c %04o %q", before.Type, before.Mode, before.Link, f.Type, f.Mode, f.Link))
+			r.Add("tarcheck", "file-metadata", review.Review, f.Path, fmt.Sprintf("type/mode/link changed: %c %04o %q -> %c %04o %q", before.Type, before.Mode, before.Link, f.Type, f.Mode, f.Link))
 		}
 		if added && f.Mode&0111 != 0 {
-			r.Add("executable", review.Review, f.Path, "new executable")
+			r.Add("tarcheck", "executable", review.Review, f.Path, "new executable")
 		}
 		if (added || !known || before.SHA256 != f.SHA256) && sensitivePath(f.Path) {
-			r.Add("system-behavior", review.Review, f.Path, "new or changed service, hook, or system configuration")
+			r.Add("tarcheck", "system-behavior", review.Review, f.Path, "new or changed service, hook, or system configuration")
 		}
 	}
 	if old != nil {
 		for _, f := range old.Files {
 			if !packageMetadata(f.Path) && f.Type != tar.TypeDir && !current[f.Path] {
-				r.Add("removed", review.Info, f.Path, "removed from package")
+				r.Add("tarcheck", "removed", review.Info, f.Path, "removed from package")
 			}
 		}
 	} else {
 		for p := range installedFiles {
 			if !current[p] && !strings.HasSuffix(p, "/") {
-				r.Add("removed", review.Info, p, "removed from installed file list")
+				r.Add("tarcheck", "removed", review.Info, p, "removed from installed file list")
 			}
 		}
 	}
@@ -400,9 +400,9 @@ func Compare(m Manifest, old *Manifest, installedFiles map[string]bool, owners m
 		if old != nil && old.Install == m.Install {
 			action = review.Info
 		}
-		r.Add("install-script", action, ".INSTALL", m.Install)
+		r.Add("tarcheck", "install-script", action, ".INSTALL", m.Install)
 	} else if old != nil && old.Install != "" {
-		r.Add("install-script", review.Info, ".INSTALL", "install script removed")
+		r.Add("tarcheck", "install-script", review.Info, ".INSTALL", "install script removed")
 	}
 	sort.SliceStable(r.Findings, func(i, j int) bool { return r.Findings[i].Location < r.Findings[j].Location })
 	return r

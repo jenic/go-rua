@@ -17,6 +17,7 @@ const (
 )
 
 type Finding struct {
+	Source   string `json:"source,omitempty"`
 	Rule     string `json:"rule"`
 	Action   Action `json:"action"`
 	Location string `json:"location,omitempty"`
@@ -27,8 +28,8 @@ type Report struct {
 	Findings []Finding `json:"findings"`
 }
 
-func (r *Report) Add(rule string, action Action, location, evidence string) {
-	r.Findings = append(r.Findings, Finding{rule, action, location, evidence})
+func (r *Report) Add(source, rule string, action Action, location, evidence string) {
+	r.Findings = append(r.Findings, Finding{Source: source, Rule: rule, Action: action, Location: location, Evidence: evidence})
 }
 func (r Report) Has(action Action) bool {
 	for _, f := range r.Findings {
@@ -40,8 +41,24 @@ func (r Report) Has(action Action) bool {
 }
 func (r Report) Print(w io.Writer) {
 	for _, f := range r.Findings {
-		fmt.Fprintf(w, "%s  %s: %s\n", f.Action, Safe(f.Location), Safe(f.Evidence))
+		source := f.Source
+		if source == "" {
+			source = "go-rua" // Older saved findings have no source label.
+		}
+		prefix := fmt.Sprintf("%-6s  %-15s  ", f.Action, "["+safeField(source)+"]")
+		if f.Location != "" {
+			prefix += safeField(f.Location) + ": "
+		}
+		evidence := strings.Trim(strings.ReplaceAll(f.Evidence, "\r\n", "\n"), "\n")
+		for line := range strings.SplitSeq(evidence, "\n") {
+			fmt.Fprintln(w, prefix+Safe(line))
+		}
 	}
+}
+
+// Keep the source and location in their columns even if a filename contains whitespace controls.
+func safeField(s string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(Safe(s), "\n", `\n`), "\t", `\t`)
 }
 
 // Safe preserves readable diffs while escaping terminal controls and bidi marks.

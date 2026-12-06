@@ -275,7 +275,7 @@ func (s *guidedSession) upgrade(base string, pkgs []aur.Package, targets []strin
 		releases := recipeaudit.Fields(data, "pkgrel")
 		epochs := recipeaudit.Fields(data, "epoch")
 		if len(versions) != 1 || len(releases) != 1 {
-			report.Add("candidate-version", review.Block, ".SRCINFO", "missing or ambiguous package version")
+			report.Add("recipeaudit", "candidate-version", review.Block, ".SRCINFO", "missing or ambiguous package version")
 		} else {
 			v := versions[0] + "-" + releases[0]
 			if len(epochs) == 1 && epochs[0] != "0" {
@@ -283,7 +283,7 @@ func (s *guidedSession) upgrade(base string, pkgs []aur.Package, targets []strin
 			}
 			for _, p := range pkgs {
 				if p.Version != v {
-					report.Add("candidate-version", review.Block, ".SRCINFO", "candidate differs from the AUR version used for planning; rerun upgrade")
+					report.Add("recipeaudit", "candidate-version", review.Block, ".SRCINFO", "candidate differs from the AUR version used for planning; rerun upgrade")
 				}
 			}
 		}
@@ -299,9 +299,9 @@ func (s *guidedSession) upgrade(base string, pkgs []aur.Package, targets []strin
 			}
 		}
 		if absent, e := guidedDepsFn(dedupCopy(external)); e != nil {
-			report.Add("candidate-dependencies", review.Block, ".SRCINFO", e.Error())
+			report.Add("recipeaudit", "candidate-dependencies", review.Block, ".SRCINFO", e.Error())
 		} else if len(absent) > 0 {
-			report.Add("candidate-dependencies", review.Block, ".SRCINFO", "candidate requires unavailable dependencies: "+strings.Join(absent, ", ")+"; replan before continuing")
+			report.Add("recipeaudit", "candidate-dependencies", review.Block, ".SRCINFO", "candidate requires unavailable dependencies: "+strings.Join(absent, ", ")+"; replan before continuing")
 		}
 	}
 	if err := auditRecipe(work, &report); err != nil {
@@ -533,14 +533,14 @@ func auditRecipe(dir string, r *review.Report) error {
 		return fmt.Errorf("source audit failed: %w", err)
 	}
 	if u.HasWarnings() {
-		r.Add("source-audit", review.Review, "sources", formatSourceAuditFn(u))
+		r.Add("sourceaudit", "source-audit", review.Review, "", formatSourceAuditFn(u))
 	}
 	h, err := shellAuditFn(dir)
 	if err != nil {
 		return fmt.Errorf("shell audit failed: %w", err)
 	}
 	if h.HasWarnings() {
-		r.Add("shell-audit", review.Review, "shell", formatShellAuditFn(h))
+		r.Add("shellaudit", "shell-audit", review.Review, "", formatShellAuditFn(h))
 	}
 	return nil
 }
@@ -572,7 +572,7 @@ func guidedLint(target string, artifact bool) review.Report {
 	}
 	for _, name := range tools {
 		if _, err := exec.LookPath(name); err != nil {
-			r.Add("tool-unavailable", review.Review, name, "automatic check unavailable: "+err.Error())
+			r.Add(name, "tool-unavailable", review.Review, "", "automatic check unavailable: "+err.Error())
 			continue
 		}
 		file := target
@@ -582,28 +582,28 @@ func guidedLint(target string, artifact bool) review.Report {
 		if name == "shellcheck" {
 			diagnostics, err := shellutil.ShellcheckDiagnostics(file)
 			if err != nil {
-				r.Add("tool-failed", review.Block, name, err.Error())
+				r.Add(name, "tool-failed", review.Block, "", err.Error())
 				continue
 			}
 			for _, d := range diagnostics {
-				r.Add("shellcheck", review.Review, fmt.Sprintf("PKGBUILD:%d:%d", d.Line, d.Column), fmt.Sprintf("SC%d %s: %s", d.Code, d.Level, d.Message))
+				r.Add(name, "shellcheck", review.Review, fmt.Sprintf("PKGBUILD:%d:%d", d.Line, d.Column), fmt.Sprintf("SC%d %s: %s", d.Code, d.Level, d.Message))
 			}
 			if len(diagnostics) == 0 {
-				r.Add("tool-complete", review.Info, name, "check completed without diagnostics")
+				r.Add(name, "tool-complete", review.Info, "", "check completed without diagnostics")
 			}
 			continue
 		}
 		out, err := shellutil.NamcapDiagnostics(file)
 		if out != "" {
-			r.Add("tool-diagnostics", review.Review, name, out)
+			r.Add(name, "tool-diagnostics", review.Review, "", out)
 		}
 		if err != nil {
 			if exit, ok := err.(*exec.ExitError); ok && exit.ExitCode() == 1 && (strings.Contains(out, " W: ") || strings.Contains(out, " E: ")) {
 				continue
 			}
-			r.Add("tool-failed", review.Block, name, err.Error())
+			r.Add(name, "tool-failed", review.Block, "", err.Error())
 		} else if out == "" {
-			r.Add("tool-complete", review.Info, name, "check completed without diagnostics")
+			r.Add(name, "tool-complete", review.Info, "", "check completed without diagnostics")
 		}
 	}
 	return r

@@ -6,12 +6,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"go-rua/internal/sandbox"
 )
 
-func TestGuidedNamcapReadsPacmanDatabase(t *testing.T) {
+func TestGuidedNamcap(t *testing.T) {
 	tools := t.TempDir()
 	if err := os.WriteFile(filepath.Join(tools, "namcap"), []byte("#!/bin/sh\nexit 0\n"), 0755); err != nil {
 		t.Fatal(err)
@@ -33,14 +34,23 @@ func TestGuidedNamcapReadsPacmanDatabase(t *testing.T) {
 				if !slices.Equal(args, []string{"sandbox-exec", "namcap", file}) {
 					t.Fatalf("unexpected namcap command: %v", args)
 				}
-				return exec.Command("/bin/sh", "-c", `printf '%s' "$RUA_SANDBOX_CFG" > "$1"`, "sh", capture)
+				return exec.Command("/bin/sh", "-c", `printf '%s' "$RUA_SANDBOX_CFG" > "$1"
+printf '%s\n' 'fixture W: first warning' 'fixture W: second warning'
+exit 1`, "sh", capture)
 			})
 			t.Cleanup(func() { sandbox.SetExecCommandForTests(exec.Command) })
 			target := file
 			if !artifact {
 				target = dir
 			}
-			guidedLint(target, artifact)
+			report := guidedLint(target, artifact)
+			var output strings.Builder
+			report.Print(&output)
+			for _, warning := range []string{"first warning", "second warning"} {
+				if !strings.Contains(output.String(), "REVIEW  [namcap]         fixture W: "+warning+"\n") {
+					t.Fatalf("missing labeled namcap warning in:\n%s", output.String())
+				}
+			}
 			data, err := os.ReadFile(capture)
 			if err != nil {
 				t.Fatal(err)

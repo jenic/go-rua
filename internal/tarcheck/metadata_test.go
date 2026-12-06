@@ -195,7 +195,7 @@ func TestCompareInstallScriptLifecycle(t *testing.T) {
 				}
 				return
 			}
-			if len(r.Findings) != 1 || r.Findings[0] != (review.Finding{Rule: "install-script", Action: tt.action, Location: ".INSTALL", Evidence: tt.evidence}) {
+			if len(r.Findings) != 1 || r.Findings[0] != (review.Finding{Source: "tarcheck", Rule: "install-script", Action: tt.action, Location: ".INSTALL", Evidence: tt.evidence}) {
 				t.Fatalf("wrong script finding: %+v", r)
 			}
 		})

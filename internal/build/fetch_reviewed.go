@@ -30,7 +30,7 @@ func FetchReviewedSources(dir string) (review.Report, error) {
 	}
 	m, err := pkgbuild.ParseReview(data)
 	if err != nil {
-		report.Add("dynamic-fetch", review.Review, "sources", "source URLs and redirects cannot be resolved statically; approved recipe will fetch inside the sandbox")
+		report.Add("source-fetch", "dynamic-fetch", review.Review, "sources", "source URLs and redirects cannot be resolved statically; approved recipe will fetch inside the sandbox")
 		return report, nil
 	}
 	arch := HostArchitecture()
@@ -50,7 +50,7 @@ func FetchReviewedSources(dir string) (review.Report, error) {
 				continue
 			}
 			if u.Scheme != "https" {
-				report.Add("runtime-fetch", review.Review, key, "makepkg must fetch "+source+"; redirect destinations are not assessed by the static downloader")
+				report.Add("source-fetch", "runtime-fetch", review.Review, key, "makepkg must fetch "+source+"; redirect destinations are not assessed by the static downloader")
 				continue
 			}
 			if u.User != nil || u.Fragment != "" {
@@ -72,7 +72,7 @@ func FetchReviewedSources(dir string) (review.Report, error) {
 					return report, fmt.Errorf("source destination is not regular: %s", name)
 				}
 				// Overrides may have already downloaded and verified this exact source.
-				report.Add("existing-source", review.Info, name, "existing source will be reverified by makepkg")
+				report.Add("source-fetch", "existing-source", review.Info, name, "existing source will be reverified by makepkg")
 				continue
 			} else if !os.IsNotExist(err) {
 				return report, err
@@ -87,7 +87,7 @@ func FetchReviewedSources(dir string) (review.Report, error) {
 				}
 				prev := via[len(via)-1].URL
 				if !strings.EqualFold(req.URL.Host, prev.Host) {
-					report.Add("source-redirect", review.Review, name, "download redirected from "+prev.Host+" to "+req.URL.Host)
+					report.Add("source-fetch", "source-redirect", review.Review, name, "download redirected from "+prev.Host+" to "+req.URL.Host)
 				}
 				return nil
 			}
@@ -121,7 +121,7 @@ func FetchReviewedSources(dir string) (review.Report, error) {
 				os.Remove(dst)
 				return report, fmt.Errorf("source download incomplete or exceeds limit: %s", name)
 			}
-			report.Add("source-downloaded", review.Info, name, "downloaded from "+resp.Request.URL.Host)
+			report.Add("source-fetch", "source-downloaded", review.Info, name, "downloaded from "+resp.Request.URL.Host)
 		}
 	}
 	return report, nil
