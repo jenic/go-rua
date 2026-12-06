@@ -2,6 +2,10 @@
 """Run Go with the exact toolchain declared by this checkout's go.mod.
 
 Standard library only: this must work before Go or module dependencies are ready.
+
+See AGENTS.md#toolchain-source-of-truth for contributor guidance,
+README.md#development for local and CI usage, and README.md#ci-and-releases
+for the reason releases pin and verify the compiler.
 """
 
 import argparse
