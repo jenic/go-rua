@@ -158,6 +158,16 @@ It does not install the fixture into the host package database.
 - **Source URL audit:** Before `install` and `builddir` builds, go-rua reviews `.SRCINFO` and simple literal or primitively resolved `PKGBUILD` source entries for Unicode/IDN hostname spoofing risks and warns when the two source lists differ. Interactive installs require acknowledging warnings with `U` before continuing.
 - **Shell logic audit:** Before `install` and `builddir` builds, go-rua parses `PKGBUILD`, literal `install=...` hook files, package-local `*.sh` files, and shell-looking source files with tree-sitter-bash. It warns on `eval`, shell `-c`, download pipelines into shells, `/dev/tcp` or `/dev/udp`, embedded base64 blobs, and third-party module installer commands such as npm, bun, pip, rustup, cargo, and `go install`. Interactive installs require acknowledging warnings with `H`; `builddir` prints warnings and continues.
 
+## Install paths
+
+`go-rua install` uses these directories for each package base (`<pkgbase>`).
+
+| Purpose | XDG path | Default path |
+| --- | --- | --- |
+| Review checkout | `$XDG_CONFIG_HOME/rua/pkg/<pkgbase>` | `~/.config/rua/pkg/<pkgbase>` |
+| Build directory | `$XDG_CACHE_HOME/rua/build/<pkgbase>` | `~/.cache/rua/build/<pkgbase>` |
+| Staged package archives | `$XDG_DATA_HOME/rua/checked_tars/<pkgbase>` | `~/.local/share/rua/checked_tars/<pkgbase>` |
+
 ## Typical Flows
 
 - Build a local PKGBUILD directory (offline by default, with seccomp):
