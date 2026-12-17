@@ -233,6 +233,89 @@ func TestPrintRecipeDiffInlineHighlights(t *testing.T) {
 	}
 }
 
+func TestPKGBUILDHashHighlights(t *testing.T) {
+	t.Setenv("RUA_COLOR", "always")
+	for _, tc := range []struct {
+		key    string
+		size   int
+		format string
+	}{
+		{"md5sums", 32, "('%s')"},
+		{"sha1sums", 40, "(%s)"},
+		{"sha224sums", 56, "( \"%s\" )"},
+		{"sha256sums_x86_64", 64, "('%s')"},
+		{"sha384sums", 96, "('%s')"},
+		{"sha512sums", 128, "('%s')"},
+		{"b2sums_aarch64", 128, "('%s')"},
+	} {
+		t.Run(tc.key, func(t *testing.T) {
+			line := func(digit string) string {
+				return "\t" + tc.key + "=" + fmt.Sprintf(tc.format, strings.Repeat(digit, tc.size))
+			}
+			old, next := line("a"), line("B")
+			input := "--- installed/PKGBUILD (mode 0644)\n+++ candidate/PKGBUILD (mode 0644)\n@@ -1,2 +1,2 @@\n-pkgver=1\n-" + old + "\n+pkgver=2\n+" + next + "\n"
+			var output bytes.Buffer
+			printRecipeDiff(&output, input)
+			got := output.String()
+			if !strings.Contains(got, "\x1b[31m-"+old+"\x1b[0m\n") || !strings.Contains(got, "\x1b[32m+"+next+"\x1b[0m\n") || strings.Count(got, "\x1b[1;7m") != 2 {
+				t.Fatalf("expected plain colored hashes and highlighted versions: %q", got)
+			}
+		})
+	}
+}
+
+func TestHashOnlyChangeRejectsOtherEdits(t *testing.T) {
+	a, b := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	old, next := "sha256sums=('"+a+"')", "sha256sums=('"+b+"')"
+	for _, tc := range []struct{ name, before, after string }{
+		{"unknown directive", "othersums=(" + a + ")", "othersums=(" + b + ")"},
+		{"bare hash", a, b},
+		{"wrong length", "sha512sums=(" + a + ")", "sha512sums=(" + b + ")"},
+		{"short padded hash", "sha256sums=(" + a + ")", "sha256sums=(" + b[:63] + " )"},
+		{"non-hex", old, "sha256sums=('" + b[:63] + "g')"},
+		{"skip", old, "sha256sums=('SKIP')"},
+		{"comment", old + " # source", next + " # source"},
+		{"command", old + "; echo ok", next + "; echo ok"},
+		{"substitution", "sha256sums=($(echo " + a + "))", "sha256sums=($(echo " + b + "))"},
+		{"multiple values", "sha256sums=(" + a + " " + b + ")", "sha256sums=(" + b + " " + a + ")"},
+		{"architecture", "sha256sums_x86_64=(" + a + ")", "sha256sums_x86_32=(" + b + ")"},
+		{"quotes", old, "sha256sums=(\"" + b + "\")"},
+		{"mismatched quotes", "sha256sums=('" + a + "\")", "sha256sums=('" + b + "\")"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if hashOnlyChange(tc.before, tc.after) || hashOnlyChange(tc.after, tc.before) {
+				t.Fatal("unexpectedly skipped highlighting")
+			}
+		})
+	}
+}
+
+func TestHashHighlightsScopedToPKGBUILD(t *testing.T) {
+	var old, next reviewstate.Snapshot
+	for _, path := range []string{".SRCINFO", "PKGBUILD", "setup.sh"} {
+		line := func(digit string) reviewstate.File {
+			return reviewstate.File{Path: path, Mode: 0644, Data: []byte("sha256sums=('" + strings.Repeat(digit, 64) + "')\n")}
+		}
+		old, next = append(old, line("a")), append(next, line("b"))
+	}
+	diff, err := recipeDiff(old, next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("RUA_COLOR", "always")
+	var output bytes.Buffer
+	printRecipeDiff(&output, diff)
+	if strings.Count(output.String(), "\x1b[1;7m") != 4 {
+		t.Fatalf("expected inline highlights in both supporting files: %q", output.String())
+	}
+	t.Setenv("RUA_COLOR", "never")
+	output.Reset()
+	printRecipeDiff(&output, diff)
+	if output.String() != diff || strings.Count(diff, "+sha256sums=") != 3 {
+		t.Fatalf("plain diff lost checksum lines: %q", output.String())
+	}
+}
+
 func TestChangedSpansCharacterEdits(t *testing.T) {
 	for _, tc := range []struct {
 		name, old, next   string

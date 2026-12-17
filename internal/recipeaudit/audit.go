@@ -183,6 +183,9 @@ func logic(src []byte, m pkgbuild.Metadata) string {
 
 var algorithms = map[string]int{"cksums": 0, "md5sums": 16, "sha1sums": 20, "sha224sums": 28, "sha256sums": 32, "sha384sums": 48, "sha512sums": 64, "b2sums": 64}
 
+// HashSize returns the digest length in bytes, or zero for CRC and unknown directives.
+func HashSize(directive string) int { return algorithms[directive] }
+
 func checkIntegrity(r *review.Report, m pkgbuild.Metadata) {
 	for sourceKey, sources := range m.Sources {
 		suffix := strings.TrimPrefix(sourceKey, "source")

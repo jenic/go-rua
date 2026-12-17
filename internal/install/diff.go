@@ -3,17 +3,20 @@ package install
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"go-rua/internal/recipeaudit"
 	"go-rua/internal/review"
 	"go-rua/internal/reviewstate"
 	"go-rua/internal/term"
@@ -157,11 +160,33 @@ type inlineSpan struct {
 	changed bool
 }
 
+// Match a complete one-element array assignment, including optional architecture.
+var hashAssignment = regexp.MustCompile(`^[ \t]*([a-z0-9]+)(?:_[a-z0-9]+)*=\([ \t]*(['"]?)([[:xdigit:]]+)(['"]?)[ \t]*\)[ \t]*$`)
+
+func hashOnlyChange(old, next string) bool {
+	if len(old) != len(next) {
+		return false
+	}
+	m := hashAssignment.FindStringSubmatch(old)
+	if m == nil || m[2] != m[4] || len(m[3]) != 2*recipeaudit.HashSize(m[1]) {
+		return false
+	}
+	// Everything outside the digest, including the directive and quotes, must match.
+	start := strings.LastIndex(old, m[3])
+	end := start + len(m[3])
+	if next[:start] != old[:start] || next[end:] != old[end:] {
+		return false
+	}
+	_, err := hex.DecodeString(next[start:end])
+	return err == nil
+}
+
 // Highlight individual character edits in equally sized replacement blocks.
 // Unequal blocks retain line colors rather than pairing unrelated lines.
 func inlineHighlights(lines []string) map[int][]inlineSpan {
 	spans := map[int][]inlineSpan{}
 	oldLeft, newLeft := 0, 0
+	inPKGBUILD := false
 	for i := 0; i < len(lines); {
 		line := strings.TrimSuffix(lines[i], "\n")
 		if a, z, ok := hunkCounts(line); ok {
@@ -170,6 +195,12 @@ func inlineHighlights(lines []string) map[int][]inlineSpan {
 			continue
 		}
 		if oldLeft == 0 && newLeft == 0 {
+			if name, ok := strings.CutPrefix(line, "+++ candidate/"); ok {
+				if i := strings.LastIndex(name, " (mode "); i >= 0 {
+					name = name[:i]
+				}
+				inPKGBUILD = name == "PKGBUILD"
+			}
 			i++
 			continue
 		}
@@ -200,7 +231,12 @@ func inlineHighlights(lines []string) map[int][]inlineSpan {
 			if len(removed) == len(added) {
 				for j, r := range removed {
 					a := added[j]
-					x, y := changedSpans(strings.TrimSuffix(lines[r][1:], "\n"), strings.TrimSuffix(lines[a][1:], "\n"))
+					old := strings.TrimSuffix(lines[r][1:], "\n")
+					next := strings.TrimSuffix(lines[a][1:], "\n")
+					if inPKGBUILD && hashOnlyChange(old, next) {
+						continue
+					}
+					x, y := changedSpans(old, next)
 					if len(x) > 0 {
 						spans[r] = x
 					}

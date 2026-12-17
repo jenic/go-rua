@@ -79,6 +79,9 @@ system cannot satisfy their dependency requirements.
 Recipe diffs use Git's line-by-line unified hunks with three lines of context.
 On terminals, deletions are red and additions are green; individual character
 edits within equally sized replacement blocks are bold with inverse highlighting.
+When only the digest changes in a single-line `PKGBUILD` checksum array with
+one valid hash, both lines keep their red and green colors without character
+highlighting. Changes to `SKIP`, comments, and shell commands stay highlighted.
 Unchanged text between separate edits keeps its ordinary line color. Very long
 lines that exceed the character-comparison limit use ordinary line colors.
 File-mode changes and missing final newlines remain visible. Without a confirmed
